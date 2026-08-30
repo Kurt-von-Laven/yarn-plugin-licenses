@@ -39,6 +39,11 @@ You can use `yarn licenses audit --summary` for a human readable report for loca
 
 By default license files are not traversed since there's no simple heuristic to parse the file, and developers often put custom wording inside. For this reason, if you would like to parse the license files, pass the `--loose` flag to the CLI.
 
+By default every package in the lockfile is audited, including optional packages for other platforms. On Yarn versions
+that expose package compatibility checks, pass `--skip-incompatible` to audit only packages compatible with Yarn's
+configured supported architectures. This avoids fetching package archives that Yarn intentionally excluded during
+installation.
+
 ## Contributors
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->

@@ -5,6 +5,7 @@ import {
     CommandContext,
     Configuration,
     Manifest,
+    Package,
     Plugin,
     Project,
     StreamReport,
@@ -24,6 +25,17 @@ import {
 } from './types'
 import { ResultMap, prettifyLocator } from './utils'
 
+type IsPackageCompatible = (
+    pkg: Package,
+    supportedArchitectures: ReturnType<
+        Configuration['getSupportedArchitectures']
+    >,
+) => boolean
+
+const runtimeIsPackageCompatible = (structUtils as typeof structUtils & {
+    isPackageCompatible?: IsPackageCompatible
+}).isPackageCompatible
+
 class AuditLicensesCommand extends Command<CommandContext> {
     static paths = [['licenses', 'audit']]
 
@@ -37,6 +49,7 @@ class AuditLicensesCommand extends Command<CommandContext> {
     configFile?: string = Option.String('--config', { required: false })
     summary: boolean = Option.Boolean('--summary', false)
     looseMode: boolean = Option.Boolean('--loose', false)
+    skipIncompatible: boolean = Option.Boolean('--skip-incompatible', false)
 
     ignorePackagesPredicate: PackageNamePredicate = () => false
     isValidLicensePredicate: LicensePredicate = () => false
@@ -147,6 +160,15 @@ class AuditLicensesCommand extends Command<CommandContext> {
         for (const pkg of project.storedPackages.values()) {
             if (structUtils.isVirtualLocator(pkg)) continue
             if (pkg.reference.startsWith('workspace:')) continue
+            if (
+                shouldSkipPackage({
+                    configuration,
+                    pkg,
+                    skipIncompatible: this.skipIncompatible,
+                })
+            ) {
+                continue
+            }
 
             const { packageFs, prefixPath } = await fetcher.fetch(pkg, {
                 project,
@@ -202,6 +224,24 @@ class AuditLicensesCommand extends Command<CommandContext> {
 
         return results
     }
+}
+
+export function shouldSkipPackage({
+    configuration,
+    isPackageCompatible = runtimeIsPackageCompatible,
+    pkg,
+    skipIncompatible,
+}: {
+    configuration: Configuration
+    isPackageCompatible?: IsPackageCompatible
+    pkg: Package
+    skipIncompatible: boolean
+}): boolean {
+    return (
+        skipIncompatible &&
+        typeof isPackageCompatible !== 'undefined' &&
+        !isPackageCompatible(pkg, configuration.getSupportedArchitectures())
+    )
 }
 
 const plugin: Plugin = {
